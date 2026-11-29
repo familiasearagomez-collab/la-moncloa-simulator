@@ -685,7 +685,7 @@ function renderGame(){
  let html='<div class="notice"><b>Fase:</b> '+escHtml(g.phase)+' · <b>Elección:</b> '+g.electionNumber+'</div>';
  if(g.phase==="lobby"){
   html+='<p class="tiny">Esperando jugadores. Necesitáis al menos dos partidos para empezar.</p>'+rows;
-  if(host&&players.length>=2)html+='<button class="primary" onclick="window.onlineMultiplayer.startCampaign()">🗳️ Iniciar campaña</button>';
+  if(host){html+=players.length>=2?'<div class="notice success">Ya sois '+players.length+' partidos. ¡Podéis empezar!</div><button class="primary" style="width:100%;margin-top:10px;padding:14px" onclick="window.onlineMultiplayer.startCampaign()">🗳️ INICIAR PARTIDA ONLINE</button>':'<div class="notice warn">Cuando haya 2 o más partidos conectados, podrás iniciar la partida.</div><button class="primary" disabled style="width:100%;margin-top:10px;padding:14px">🗳️ INICIAR PARTIDA ONLINE · ESPERANDO JUGADORES</button>';}
  }else if(g.phase==="campaign"){
   const active=players.find(p=>p.id===g.activePlayerId);
   html+='<p><b>Turno de:</b> '+escHtml(active?.partyName||"Esperando jugador")+'</p><p class="tiny">Cada partido dispone de dos acciones. Todos veréis los cambios al instante.</p>'+rows;
