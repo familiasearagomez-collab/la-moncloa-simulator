@@ -5,7 +5,7 @@ export default function App() {
     <main className="game-shell">
       <iframe
         title="La Moncloa Simulator"
-        src="/game.html"
+        src="/game.html?build=20261129-onlinefix-3"
         allow="fullscreen"
       />
     </main>
