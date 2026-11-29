@@ -398,15 +398,15 @@ function renderCreation(){
  const sharedLocation=`<div class="setup-grid"><div class="field"><label for="newCommunity">Comunidad autónoma donde empezáis</label><select id="newCommunity" onchange="window.game.updateCreationProvinces(this.value)">${communities.map(r=>`<option value="${esc(r.name)}" ${r.name==='Galicia'?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div><div class="field"><label for="newProvince">Provincia donde empezáis</label><select id="newProvince">${(spanishRegions.find(r=>r.name==='Galicia')||spanishRegions[0]).provinces.map(p=>`<option value="${esc(p)}" ${p==='Pontevedra'?'selected':''}>${esc(p)}</option>`).join('')}</select></div></div>`;
  const single=`<div class="setup-grid"><div class="field"><label for="newPartyName">Nombre del partido</label><input id="newPartyName" maxlength="55" placeholder="Ej. Vecinos por el Futuro"></div><div class="field"><label for="newPartyLeader">Nombre del líder</label><input id="newPartyLeader" maxlength="45" placeholder="Tu nombre"></div><div class="field"><label for="newPartyIdeology">Afinidad para pactos</label><select id="newPartyIdeology"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></div><div class="field"><label for="newPartyMotto">Lema (opcional)</label><input id="newPartyMotto" maxlength="70" placeholder="Ej. La provincia empieza contigo"></div></div>${sharedLocation}<div class="notice">Empiezas con 5 millones de fondos, 2 puntos de influencia y un 8% de apoyo. Después de cada elección podrás negociar para formar gobierno.</div><button class="primary" style="width:100%;margin-top:14px" onclick="window.game.createParty()">Crear mi partido y empezar →</button>`;
  const multiForms=Array.from({length:localPlayerCount},(_,i)=>`<div class="panel" style="background:#101d2e;margin:10px 0"><div class="row"><b>Jugador ${i+1}</b><span class="tag">Partido ${i+1}</span></div><div class="setup-grid"><div class="field"><label for="mpName${i}">Nombre del partido</label><input id="mpName${i}" maxlength="55" placeholder="Ej. Partido de ${i===0?'Alex':'Laura'}"></div><div class="field"><label for="mpLeader${i}">Nombre del jugador o líder</label><input id="mpLeader${i}" maxlength="45" placeholder="Nombre del amigo"></div><div class="field"><label for="mpIdeology${i}">Afinidad para pactos</label><select id="mpIdeology${i}"><option value="left">Izquierda</option><option value="center">Centro</option><option value="right">Derecha</option></select></div><div class="field"><label for="mpMotto${i}">Lema (opcional)</label><input id="mpMotto${i}" maxlength="70" placeholder="Una frase para el partido"></div></div></div>`).join('');
- const online=`<div id="onlineLobbyMount" class="online-mount"><div class="online-intro">
+ const online=\`<div id="onlineLobbyMount" class="online-mount"><div class="online-intro">
 <span class="tag green">MULTIJUGADOR ONLINE</span><h3>🌐 Juega con amigos desde cualquier dispositivo</h3>
-<p>Crea una sala pública o privada, comparte el código y habla en directo. Cada persona crea su partido. Al presentar una propuesta, los portavoces automáticos explican cómo votarían.</p>
+<p>Crea una sala pública o privada, comparte el código y juega con tu partido. Elecciones, escaños, pactos, leyes y votos se comparten con todos.</p>
 <div id="omBefore">
 <div class="setup-grid">
 <div class="field"><label for="omName">Tu nombre</label><input id="omName" maxlength="28" placeholder="Ej. Alex"></div>
 <div class="field"><label for="omParty">Nombre de tu partido</label><input id="omParty" maxlength="42" placeholder="Ej. Partido Vecinal"></div>
 <div class="field"><label for="omIdeology">Ideología de tu partido</label><select id="omIdeology"><option value="left">Izquierda</option><option value="center" selected>Centro</option><option value="right">Derecha</option><option value="territorial">Territorial</option></select></div>
-<div class="field"><label for="omVisibility">Tipo de sala</label><select id="omVisibility"><option value="public">Pública (aparece en el lobby)</option><option value="private">Privada (solo con código)</option></select></div>
+<div class="field"><label for="omVisibility">Tipo de sala</label><select id="omVisibility"><option value="public">Pública</option><option value="private">Privada (con código)</option></select></div>
 </div>
 <div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.createRoom()">➕ Crear sala</button><button class="quiet" onclick="window.onlineMultiplayer.refreshRooms()">↻ Buscar salas públicas</button></div>
 <div class="field" style="margin-top:12px"><label for="omJoinCode">Código de invitación</label><div class="btnrow"><input id="omJoinCode" maxlength="8" placeholder="Ej. A7K2PQ"><button class="primary" onclick="window.onlineMultiplayer.joinRoom()">Entrar</button></div></div>
@@ -414,12 +414,13 @@ function renderCreation(){
 </div>
 <div id="omConnected" style="display:none">
 <div class="panel"><div class="btnrow" style="justify-content:space-between"><div><span class="tag green">CONECTADO</span><h3 style="margin:8px 0">Sala <span id="omCurrentCode"></span></h3></div><button class="quiet" onclick="window.onlineMultiplayer.leaveRoom()">Salir</button></div><div id="omPlayers" class="tiny"></div></div>
+<div class="panel" style="margin-top:12px"><b>🏛️ Elecciones, Gobierno y Congreso compartidos</b><div id="omGameControls" style="margin-top:10px">Cargando la partida...</div></div>
 <div class="panel" style="margin-top:12px"><b>💬 Chat político y portavoces IA</b><div id="omMessages" style="height:260px;overflow:auto;background:rgba(5,12,25,.35);border-radius:10px;padding:10px;margin:10px 0"></div><div class="btnrow"><input id="omChatText" maxlength="500" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter')window.onlineMultiplayer.sendChat()"><button class="primary" onclick="window.onlineMultiplayer.sendChat()">Enviar</button></div></div>
-<div class="panel" style="margin-top:12px"><b>📜 Presentar una propuesta al debate</b><p class="tiny">Los portavoces de los partidos responderán con una postura simulada: a favor, en contra o abstención.</p><div class="field"><label for="omProposalTitle">Título</label><input id="omProposalTitle" maxlength="100" placeholder="Ej. Plan de becas de transporte"></div><div class="field"><label for="omProposalDescription">Explicación sencilla</label><textarea id="omProposalDescription" maxlength="700" rows="3" placeholder="Explica qué cambiaría esta propuesta."></textarea></div><div class="setup-grid"><div class="field"><label for="omProposalArea">Tema</label><select id="omProposalArea"><option>Educación</option><option>Sanidad</option><option>Vivienda</option><option>Economía</option><option>Transportes</option><option>Medio ambiente</option><option>Autogobierno</option><option>Otros</option></select></div><div class="field"><label for="omProposalOrientation">Orientación</label><select id="omProposalOrientation"><option value="left">Progresista</option><option value="center" selected>Centrista</option><option value="right">Conservadora</option><option value="territorial">Autonomía territorial</option></select></div></div><button class="primary" onclick="window.onlineMultiplayer.sendProposal()">Presentar propuesta y escuchar a los portavoces</button></div>
+<div class="panel" style="margin-top:12px"><b>📜 Debate de propuestas</b><p class="tiny">Los portavoces automáticos explican cómo votarían. Las votaciones oficiales se hacen en el panel del Congreso.</p><div class="field"><label for="omProposalTitle">Título de la propuesta</label><input id="omProposalTitle" maxlength="100" placeholder="Ej. Plan de becas de transporte"></div><div class="field"><label for="omProposalDescription">Explicación sencilla</label><textarea id="omProposalDescription" maxlength="700" rows="3" placeholder="Explica qué cambiaría esta propuesta."></textarea></div><div class="setup-grid"><div class="field"><label for="omProposalArea">Tema</label><select id="omProposalArea"><option>Educación</option><option>Sanidad</option><option>Vivienda</option><option>Economía</option><option>Transportes</option><option>Medio ambiente</option><option>Autogobierno</option><option>Otros</option></select></div><div class="field"><label for="omProposalOrientation">Orientación</label><select id="omProposalOrientation"><option value="left">Progresista</option><option value="center" selected>Centrista</option><option value="right">Conservadora</option><option value="territorial">Autonomía territorial</option></select></div></div><button class="primary" onclick="window.onlineMultiplayer.sendProposal()">Compartir debate y portavoces</button></div>
 </div>
 <div id="omStatus" class="notice" style="margin-top:10px">Conéctate para entrar en el lobby online.</div>
-<p class="tiny">Máximo 8 jugadores por sala. Las posturas de los portavoces son simulaciones automáticas del juego, no declaraciones oficiales de los partidos reales.</p>
-</div></div>`;
+<p class="tiny">Máximo 8 jugadores por sala. Las decisiones se guardan en Cloudflare y se actualizan para todos. Los portavoces son simulaciones automáticas, no declaraciones oficiales.</p>
+</div></div>\`;
  return `<div class="panel setup-card"><span class="tag">NUEVA PARTIDA · VERSIÓN 15</span><h2 style="font-size:25px;margin:12px 0 5px">Crea tu partido político</h2><p class="sub">Empiezas siendo un partido pequeño de provincia. Gana apoyo, consigue escaños y crece hasta poder presentarte en toda España.</p><div class="notice" style="margin-bottom:13px"><b>Tu carrera política</b><div class="progress" style="margin:10px 0"><i class="on"></i><i></i><i></i></div><div class="tiny">Provincia → Comunidad autónoma → Estado. Desbloqueas nuevos niveles al conseguir representación.</div></div><div class="btnrow" style="margin:12px 0"><button class="${creationMode==='single'?'primary':'quiet'}" onclick="window.game.setCreationMode('single')">👤 Un jugador</button><button class="${creationMode==='online'?'primary':'quiet'}" onclick="window.game.setCreationMode('online')">🌐 Multijugador online</button></div>${creationMode==='single'?single:online}<p class="tiny" style="margin-top:12px">Los partidos, elecciones, leyes y acontecimientos son parte de una simulación ficticia. El modo online requiere alojar el servidor; se puede jugar desde ordenadores y móviles diferentes.</p></div>`;
 }
 function renderElectionResults(){const e=s.lastElection;if(!e)return '<div class="panel">No hay resultados electorales guardados.</div>';if(e.multiRegions&&e.multiRegions.length){const cards=e.multiRegions.map(r=>{const status=s.regionalMandateStatus?.[r.region]||'pending';const statusText=status==='governs'?'Tu partido gobierna':status==='opposition'?'Gobierno rival / oposición':status==='no-seats'?'Sin representación':'Pendiente de investidura';const statusTag=status==='governs'?'green':status==='pending'?'gold':'red';const action=status==='pending'&&r.playerSeats>0?`<button class="primary" style="width:100%;margin-top:9px" onclick="window.game.manageRegionalMandate('${esc(r.region)}')">Negociar Gobierno en ${esc(r.region)} →</button>`:'';const gov=r.aiGovernment?.formed?`<div class="tiny" style="margin-top:5px">Otros partidos: ${esc(r.aiGovernment.name)} (${r.aiGovernment.seats} escaños)</div>`:'';return `<div class="panel" style="margin:12px 0;background:#101d2e"><div class="row"><div><h3>${esc(r.region)}</h3><span class="tiny">Parlamento autonómico · ${r.total} escaños</span></div><span class="tag ${statusTag}">${statusText}</span></div><div style="font-size:23px;font-weight:800;margin:8px 0">${r.playerSeats} escaños para ${esc(e.playerName)}</div>${renderHemicycle({...r,playerName:e.playerName,playerColor:e.playerColor,playerBloc:e.playerBloc,chamber:`Parlamento de ${r.region}`})}${gov}${action}</div>`;}).join('');const done=e.multiRegions.filter(r=>s.regionalMandateStatus?.[r.region]&&s.regionalMandateStatus[r.region]!=='pending').length;return `<div class="panel"><div class="result-banner"><span class="tag green">NOCHE ELECTORAL · RECUENTOS AUTONÓMICOS</span><h2 style="margin:9px 0 3px">Elecciones en varias comunidades</h2><p class="sub" style="margin:0">${esc(e.date||'Fecha de la partida')} · ${e.multiRegions.length} comunidades · Elección nº ${e.number}</p><strong>${e.multiRegions.reduce((n,r)=>n+r.playerSeats,0)} escaños sumados</strong><div class="tiny">El resultado y la investidura se calculan por separado en cada comunidad.</div></div><div class="notice">Gestiona cada Parlamento autonómico por separado. Puedes negociar una coalición en una comunidad y quedar en la oposición en otra. Investiduras resueltas: ${done}/${e.multiRegions.length}.</div>${cards}<button class="good" style="width:100%;margin-top:12px" onclick="window.game.finishRegionalElectionCycle()">Terminar y volver a la carrera electoral →</button><p class="tiny" style="margin-top:8px">Las comunidades pendientes en las que no formes Gobierno quedarán registradas como territorios donde estás en la oposición.</p></div>`;}
@@ -626,54 +627,106 @@ render();
 })();
 </script>
 
+
 <script>
 (function(){
-  const API="/api/online";
-  let socket=null,currentCode=null,currentRoom=null,playerId=null;
-  try{playerId=localStorage.getItem("lm-online-player-id");}catch{}
-  if(!playerId){playerId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();try{localStorage.setItem("lm-online-player-id",playerId);}catch{}}
-  const el=id=>document.getElementById(id);
-  const escHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-  const status=(message,kind)=>{const node=el("omStatus");if(node){node.className="notice "+(kind||"");node.textContent=message;}};
-  const profile=()=>({name:(el("omName")?.value||"Jugador").trim().slice(0,28),party:(el("omParty")?.value||"Partido nuevo").trim().slice(0,42),ideology:el("omIdeology")?.value||"center"});
-  async function refreshRooms(){
-    const mount=el("omRoomList");if(mount)mount.textContent="Buscando salas...";
-    try{const response=await fetch(API+"/rooms",{cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo consultar el lobby.");if(!mount)return;
-      if(!data.rooms?.length){mount.textContent="No hay salas públicas abiertas. ¡Puedes crear la primera!";return;}
-      mount.innerHTML=data.rooms.map(room=>'<div class="btnrow" style="justify-content:space-between;border-top:1px solid rgba(255,255,255,.1);padding:8px 0"><span><b>'+escHtml(room.code)+'</b> · '+room.players+'/'+room.maxPlayers+' jugadores</span><button class="quiet" onclick="window.onlineMultiplayer.join(\''+escHtml(room.code)+'\')">Entrar</button></div>').join("");
-    }catch(error){if(mount)mount.textContent="No se pudo conectar al servidor: "+error.message;}
-  }
-  async function createRoom(){
-    const p=profile();if(!p.name||!p.party){status("Escribe tu nombre y el nombre de tu partido.","warn");return;}status("Creando la sala...");
-    try{const response=await fetch(API+"/rooms",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({isPublic:el("omVisibility")?.value!=="private"})});const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo crear la sala.");connect(data.room.code);}
-    catch(error){status("Error: "+error.message,"warn");}
-  }
-  function joinRoom(){const code=(el("omJoinCode")?.value||"").trim().toUpperCase();if(!code){status("Escribe el código de la sala.","warn");return;}connect(code);}
-  function join(code){if(el("omJoinCode"))el("omJoinCode").value=code;connect(code);}
-  function connect(code){
-    if(socket)socket.close();const p=profile();if(!p.name||!p.party){status("Escribe tu nombre y el nombre de tu partido.","warn");return;}
-    currentCode=code.toUpperCase();status("Conectando a la sala "+currentCode+"...");
-    const params=new URLSearchParams({code:currentCode,playerId,name:p.name,party:p.party,ideology:p.ideology});
-    const scheme=location.protocol==="https:"?"wss:":"ws:";
-    socket=new WebSocket(scheme+"//"+location.host+API+"/ws?"+params.toString());
-    socket.onopen=()=>status("Conexión establecida. Entrando en la sala...","success");
-    socket.onmessage=event=>{let data;try{data=JSON.parse(event.data);}catch{return;}if(data.type==="error"){status(data.message,"warn");return;}if(data.room){currentRoom=data.room;renderRoom();}if(data.type==="welcome")status("¡Dentro! Comparte el código "+currentCode+" con tus amigos.","success");};
-    socket.onerror=()=>status("No se pudo conectar. Comprueba el código y vuelve a intentarlo.","warn");
-    socket.onclose=()=>{if(currentCode)status("La conexión con la sala se ha cerrado.","warn");};
-  }
-  function renderRoom(){
-    if(!currentRoom)return;const before=el("omBefore"),connected=el("omConnected");if(before)before.style.display="none";if(connected)connected.style.display="block";
-    if(el("omCurrentCode"))el("omCurrentCode").textContent=currentRoom.code;
-    if(el("omPlayers"))el("omPlayers").innerHTML=(currentRoom.players||[]).map(player=>'<div style="padding:5px 0">🟢 <b>'+escHtml(player.name)+'</b> — '+escHtml(player.partyName)+' ('+escHtml(player.ideology)+')</div>').join("")||"Esperando a los jugadores...";
-    const box=el("omMessages");if(box){box.innerHTML=(currentRoom.messages||[]).map(message=>{const color=message.kind==="ai"?"#f6c76b":message.kind==="system"?"#93a9c8":"#ffffff";return '<div style="margin:0 0 10px"><b style="color:'+color+'">'+escHtml(message.sender)+'</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escHtml(message.text)+'</div></div>';}).join("");box.scrollTop=box.scrollHeight;}
-  }
-  function send(payload){if(!socket||socket.readyState!==WebSocket.OPEN){status("No estás conectado a una sala.","warn");return;}socket.send(JSON.stringify(payload));}
-  function sendChat(){const input=el("omChatText"),text=(input?.value||"").trim();if(!text)return;send({type:"chat",text});input.value="";}
-  function sendProposal(){const title=(el("omProposalTitle")?.value||"").trim(),description=(el("omProposalDescription")?.value||"").trim();if(!title||!description){status("Añade un título y una explicación a la propuesta.","warn");return;}send({type:"proposal",title,description,area:el("omProposalArea")?.value||"General",orientation:el("omProposalOrientation")?.value||"center"});status("Propuesta enviada. Los portavoces están preparando sus respuestas.","success");}
-  function leaveRoom(){if(socket)socket.close();socket=null;currentCode=null;currentRoom=null;if(el("omBefore"))el("omBefore").style.display="block";if(el("omConnected"))el("omConnected").style.display="none";status("Has salido de la sala.");}
-  window.onlineMultiplayer={createRoom,joinRoom,join,refreshRooms,sendChat,sendProposal,leaveRoom};
-  const observer=new MutationObserver(()=>{if(el("onlineLobbyMount"))refreshRooms();});
-  if(document.body)observer.observe(document.body,{childList:true,subtree:true});
+const API="/api/online";let socket=null,currentCode=null,currentRoom=null,playerId=null;
+try{playerId=localStorage.getItem("lm-online-player-id");}catch{}
+if(!playerId){playerId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();try{localStorage.setItem("lm-online-player-id",playerId);}catch{}}
+const el=id=>document.getElementById(id);
+const escHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const status=(text,kind)=>{const node=el("omStatus");if(node){node.className="notice "+(kind||"");node.textContent=text;}};
+const profile=()=>({name:(el("omName")?.value||"Jugador").trim().slice(0,28),party:(el("omParty")?.value||"Partido nuevo").trim().slice(0,42),ideology:el("omIdeology")?.value||"center"});
+async function refreshRooms(){
+ const node=el("omRoomList");if(node)node.textContent="Buscando salas...";
+ try{const res=await fetch(API+"/rooms",{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo consultar el lobby.");if(!node)return;
+ if(!data.rooms?.length){node.textContent="No hay salas públicas. ¡Puedes crear la primera!";return;}
+ node.innerHTML=data.rooms.map(r=>'<div class="btnrow" style="justify-content:space-between;border-top:1px solid rgba(255,255,255,.1);padding:8px 0"><span><b>'+escHtml(r.code)+'</b> · '+r.players+'/'+r.maxPlayers+' · '+escHtml(r.phase)+'</span><button class="quiet" onclick="window.onlineMultiplayer.join(\''+escHtml(r.code)+'\')">Entrar</button></div>').join("");
+ }catch(e){if(node)node.textContent="No se pudo conectar: "+e.message;}
+}
+async function createRoom(){
+ const p=profile();if(!p.name||!p.party){status("Escribe tu nombre y el de tu partido.","warn");return;}status("Creando sala...");
+ try{const res=await fetch(API+"/rooms",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({isPublic:el("omVisibility")?.value!=="private"})});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo crear.");connect(data.room.code);}
+ catch(e){status("Error: "+e.message,"warn");}
+}
+function joinRoom(){const code=(el("omJoinCode")?.value||"").trim().toUpperCase();if(!code){status("Escribe el código de la sala.","warn");return;}connect(code);}
+function join(code){if(el("omJoinCode"))el("omJoinCode").value=code;connect(code);}
+function connect(code){
+ if(socket)socket.close();const p=profile();if(!p.name||!p.party){status("Escribe tu nombre y el de tu partido.","warn");return;}
+ currentCode=code.toUpperCase();status("Conectando a "+currentCode+"...");
+ const params=new URLSearchParams({code:currentCode,playerId,name:p.name,party:p.party,ideology:p.ideology});
+ socket=new WebSocket((location.protocol==="https:"?"wss:":"ws:")+"//"+location.host+API+"/ws?"+params.toString());
+ socket.onopen=()=>status("Conexión establecida.","success");
+ socket.onmessage=event=>{let data;try{data=JSON.parse(event.data);}catch{return;}if(data.type==="error"){status(data.message,"warn");return;}if(data.room){currentRoom=data.room;renderRoom();}if(data.type==="welcome")status("¡Dentro! Comparte el código "+currentCode+" con tus amigos.","success");};
+ socket.onerror=()=>status("No se pudo conectar. Comprueba el código y vuelve a intentarlo.","warn");
+ socket.onclose=()=>{if(currentCode)status("La conexión con la sala se ha cerrado.","warn");};
+}
+function send(payload){if(!socket||socket.readyState!==WebSocket.OPEN){status("No estás conectado.","warn");return;}socket.send(JSON.stringify(payload));}
+function renderGame(){
+ const mount=el("omGameControls");if(!mount||!currentRoom?.game)return;
+ const g=currentRoom.game,players=currentRoom.players||[],me=players.find(p=>p.id===playerId),host=currentRoom.hostId===playerId;
+ const seats=players.reduce((n,p)=>n+(p.seats||0),0),government=players.filter(p=>(g.governmentIds||[]).includes(p.id));
+ const coalitionTotal=players.filter(p=>(g.coalitionIds||[]).includes(p.id)).reduce((n,p)=>n+(p.seats||0),0);
+ const rows=players.slice().sort((a,b)=>(b.seats||0)-(a.seats||0)).map(p=>'<div class="btnrow" style="justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.08);padding:6px 0"><span>'+escHtml(p.partyName)+(p.online?' 🟢':' ⚪')+'</span><b>'+(p.seats||0)+' escaños</b></div>').join("");
+ let html='<div class="notice"><b>Fase:</b> '+escHtml(g.phase)+' · <b>Elección:</b> '+g.electionNumber+'</div>';
+ if(g.phase==="lobby"){
+  html+='<p class="tiny">Esperando jugadores. Necesitáis al menos dos partidos para empezar.</p>'+rows;
+  if(host&&players.length>=2)html+='<button class="primary" onclick="window.onlineMultiplayer.startCampaign()">🗳️ Iniciar campaña</button>';
+ }else if(g.phase==="campaign"){
+  const active=players.find(p=>p.id===g.activePlayerId);
+  html+='<p><b>Turno de:</b> '+escHtml(active?.partyName||"Esperando jugador")+'</p><p class="tiny">Cada partido dispone de dos acciones. Todos veréis los cambios al instante.</p>'+rows;
+  if(g.activePlayerId===playerId){
+   html+='<div class="notice success">Te quedan '+(2-(me?.campaignActions||0))+' acciones.</div><div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.campaignAction(\\'rally\\')">Mitin (+4)</button><button class="quiet" onclick="window.onlineMultiplayer.campaignAction(\\'canvass\\')">Puerta a puerta (+2)</button></div><div class="btnrow"><button class="quiet" onclick="window.onlineMultiplayer.campaignAction(\\'debate\\')">Debate (+3)</button><button class="quiet" onclick="window.onlineMultiplayer.campaignAction(\\'program\\')">Programa (+3)</button></div>';
+  }else html+='<div class="notice warn">Espera tu turno: ahora juega '+escHtml(active?.partyName||"otro partido")+'.</div>';
+ }else if(g.phase==="coalition"){
+  html+='<h3>🗳️ Resultados electorales</h3>'+rows+'<div class="notice"><b>Mayoría absoluta: 176 de 350</b><br>Tu bloque suma '+coalitionTotal+' escaños.</div>';
+  const pending=(g.offers||[]).filter(o=>o.toId===playerId&&o.status==="pending");
+  if(pending.length)html+='<h4>Ofertas recibidas</h4>'+pending.map(o=>'<div class="panel"><p>'+escHtml(players.find(p=>p.id===o.fromId)?.partyName||"Partido")+' propone:</p><p class="tiny">'+escHtml(o.terms)+'</p><div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.respondOffer(\\''+o.id+'\\',true)">Aceptar</button><button class="quiet" onclick="window.onlineMultiplayer.respondOffer(\\''+o.id+'\\',false)">Rechazar</button></div></div>').join("");
+  const available=players.filter(p=>p.id!==playerId&&!((g.coalitionIds||[]).includes(p.id)));
+  if(available.length)html+='<h4>Proponer una coalición</h4><div class="field"><label for="omCoalitionTarget">Partido</label><select id="omCoalitionTarget">'+available.map(p=>'<option value="'+p.id+'">'+escHtml(p.partyName)+' · '+p.seats+' escaños</option>').join("")+'</select></div><div class="field"><label for="omCoalitionTerms">Reforma o compromiso para el pacto</label><input id="omCoalitionTerms" maxlength="500" placeholder="Ej. Ampliar becas y mejorar el transporte."></div><button class="primary" onclick="window.onlineMultiplayer.offerCoalition()">Enviar propuesta de coalición</button>';
+  const accepted=(g.offers||[]).filter(o=>o.status==="accepted");
+  if(accepted.length)html+='<h4>Acuerdos aceptados</h4>'+accepted.map(o=>'<p class="tiny">✓ '+escHtml(players.find(p=>p.id===o.fromId)?.partyName||"Partido")+' + '+escHtml(players.find(p=>p.id===o.toId)?.partyName||"Partido")+': '+escHtml(o.terms)+'</p>').join("");
+  if(host)html+='<p class="tiny">Si no se alcanza una mayoría, el anfitrión puede convocar nuevas elecciones.</p><button class="quiet" onclick="window.onlineMultiplayer.newElection()">Convocar nuevas elecciones</button>';
+ }else if(g.phase==="government"){
+  html+='<h3>🏛️ Gobierno compartido</h3><div class="notice success"><b>Gobierno de coalición</b><br>'+government.map(p=>escHtml(p.partyName)).join(" + ")+'<br>'+coalitionTotal+' escaños de 350</div>'+rows;
+  if(me&&(g.governmentIds||[]).includes(playerId)){
+   html+='<h4>Presentar una ley</h4><div class="field"><label for="omLawTitle">Título</label><input id="omLawTitle" maxlength="100" placeholder="Ej. Plan de transporte público"></div><div class="field"><label for="omLawDescription">Explicación sencilla</label><textarea id="omLawDescription" maxlength="700" rows="3" placeholder="Explica qué cambiaría esta ley."></textarea></div><div class="setup-grid"><div class="field"><label for="omLawArea">Tema</label><select id="omLawArea"><option>Educación</option><option>Sanidad</option><option>Vivienda</option><option>Economía</option><option>Transportes</option><option>Medio ambiente</option><option>Otros</option></select></div><div class="field"><label for="omLawOrientation">Orientación</label><select id="omLawOrientation"><option value="left">Progresista</option><option value="center" selected>Centrista</option><option value="right">Conservadora</option><option value="territorial">Autonomía territorial</option></select></div></div><button class="primary" onclick="window.onlineMultiplayer.proposeLaw()">Presentar ley al Congreso</button>';
+  }else html+='<div class="notice warn">Tu partido está en la oposición. Puedes debatir y votar, pero no presentar leyes del Gobierno.</div>';
+  if(g.lastResult)html+='<div class="panel"><b>Última votación: '+escHtml(g.lastResult.title)+'</b><p class="tiny">'+(g.lastResult.passed?'Aprobada':'Rechazada')+' · A favor: '+g.lastResult.yes+' · En contra: '+g.lastResult.no+' · Abstenciones: '+g.lastResult.abstain+'</p></div>';
+  if(host)html+='<button class="quiet" onclick="window.onlineMultiplayer.newElection()">Convocar nuevas elecciones</button>';
+ }else if(g.phase==="voting"&&g.currentBill){
+  const b=g.currentBill,votes=b.votes||{},myVote=votes[playerId],yes=players.filter(p=>votes[p.id]==="yes").reduce((n,p)=>n+(p.seats||0),0),no=players.filter(p=>votes[p.id]==="no").reduce((n,p)=>n+(p.seats||0),0),ab=players.filter(p=>votes[p.id]==="abstain").reduce((n,p)=>n+(p.seats||0),0),active=players.find(p=>p.id===g.activePlayerId);
+  html+='<h3>📜 '+escHtml(b.title)+'</h3><p>'+escHtml(b.description)+'</p><p class="tiny">Presentada por '+escHtml(b.author)+' · '+escHtml(b.area)+'</p><div class="notice">Recuento provisional: <b>'+yes+'</b> a favor · <b>'+no+'</b> en contra · <b>'+ab+'</b> abstenciones. Se necesitan 176.</div>';
+  html+='<div class="panel">'+players.map(p=>'<div class="btnrow" style="justify-content:space-between"><span>'+escHtml(p.partyName)+'</span><b>'+(votes[p.id]==="yes"?"A favor":votes[p.id]==="no"?"En contra":votes[p.id]==="abstain"?"Abstención":"Pendiente")+'</b></div>').join("")+'</div>';
+  if(g.activePlayerId===playerId&&!myVote)html+='<p><b>Tu turno de voto:</b></p><div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.castVote(\\'yes\\')">A favor</button><button class="quiet" onclick="window.onlineMultiplayer.castVote(\\'no\\')">En contra</button><button class="quiet" onclick="window.onlineMultiplayer.castVote(\\'abstain\\')">Abstenerse</button></div>';
+  else html+='<div class="notice warn">'+(myVote?'Tu voto ya está registrado.':('Espera al turno de '+escHtml(active?.partyName||"otro partido")+'.'))+'</div>';
+ }
+ mount.innerHTML=html;
+}
+function renderRoom(){
+ if(!currentRoom)return;
+ if(el("omCurrentCode"))el("omCurrentCode").textContent=currentRoom.code;
+ if(el("omPlayers"))el("omPlayers").innerHTML=(currentRoom.players||[]).map(p=>'<div style="padding:5px 0">🟢 <b>'+escHtml(p.name)+'</b> — '+escHtml(p.partyName)+' ('+escHtml(p.ideology)+')'+(p.online?'':' · desconectado')+'</div>').join("");
+ if(el("omBefore"))el("omBefore").style.display="none";if(el("omConnected"))el("omConnected").style.display="block";
+ const box=el("omMessages");if(box){box.innerHTML=(currentRoom.messages||[]).map(m=>{const color=m.kind==="ai"?"#f6c76b":m.kind==="system"?"#93a9c8":"#ffffff";return '<div style="margin:0 0 10px"><b style="color:'+color+'">'+escHtml(m.sender)+'</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escHtml(m.text)+'</div></div>';}).join("");box.scrollTop=box.scrollHeight;}
+ renderGame();
+}
+function sendChat(){const input=el("omChatText"),text=(input?.value||"").trim();if(text){send({type:"chat",text});input.value="";}}
+const send=payload=>{if(!socket||socket.readyState!==WebSocket.OPEN){status("No estás conectado.","warn");return;}socket.send(JSON.stringify(payload));};
+function sendProposal(){const title=(el("omProposalTitle")?.value||"").trim(),description=(el("omProposalDescription")?.value||"").trim();if(!title||!description){status("Añade un título y una explicación.","warn");return;}send({type:"proposal",title,description,area:el("omProposalArea")?.value||"General",orientation:el("omProposalOrientation")?.value||"center"});}
+window.onlineMultiplayer={
+ createRoom,joinRoom,join,refreshRooms,sendChat,sendProposal,
+ startCampaign:()=>send({type:"game:start-campaign"}),
+ campaignAction:action=>send({type:"game:campaign-action",action}),
+ offerCoalition:()=>send({type:"game:coalition-offer",toId:el("omCoalitionTarget")?.value,terms:el("omCoalitionTerms")?.value}),
+ respondOffer:(offerId,accept)=>send({type:"game:coalition-response",offerId,accept}),
+ proposeLaw:()=>send({type:"game:law-propose",title:el("omLawTitle")?.value,description:el("omLawDescription")?.value,area:el("omLawArea")?.value,orientation:el("omLawOrientation")?.value}),
+ castVote:vote=>send({type:"game:law-vote",vote}),
+ newElection:()=>send({type:"game:new-election"}),
+ leaveRoom:()=>{if(socket)socket.close();socket=null;currentCode=null;currentRoom=null;if(el("omBefore"))el("omBefore").style.display="block";if(el("omConnected"))el("omConnected").style.display="none";status("Has salido de la sala.");}
+};
+const observer=new MutationObserver(()=>{if(el("onlineLobbyMount")){observer.disconnect();refreshRooms();}});
+if(document.body){observer.observe(document.body,{childList:true,subtree:true});if(el("onlineLobbyMount")){observer.disconnect();refreshRooms();}}
 })();
 </script>
 
