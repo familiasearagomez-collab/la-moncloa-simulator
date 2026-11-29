@@ -418,7 +418,7 @@ function renderCreation(){
 <div id="omBefore">
 <div class="setup-grid">
 <div class="field"><label for="omName">Tu nombre</label><input id="omName" maxlength="28" placeholder="Ej. Alex"></div>
-<div class="field"><label for="omParty">Nombre de tu partido</label><input id="omParty" maxlength="42" placeholder="Ej. Partido Vecinal"></div>
+<div class="field"><label for="omPartyPreset">Partido electoral</label><select id="omPartyPreset" onchange="window.onlineMultiplayer.selectParty(this.value)"><option value="custom">Partido personalizado</option><option>PP</option><option>PSOE</option><option>Vox</option><option>Sumar</option><option>Podemos</option><option>BNG</option><option>ERC</option><option>Junts</option><option>EH Bildu</option><option>PNV</option><option>Coalición Canaria</option><option>UPN</option><option>Compromís</option><option>Democracia Ourensana</option></select><input id="omParty" maxlength="42" placeholder="Nombre del partido" style="margin-top:7px"></div><div class="field"><label for="omScope">Elecciones a las que te presentas</label><select id="omScope"><option value="national">Generales · Estado</option><option value="regional">Autonómicas · Comunidad</option><option value="provincial">Provinciales</option><option value="municipal">Municipales</option></select></div>
 <div class="field"><label for="omIdeology">Ideología de tu partido</label><select id="omIdeology"><option value="left">Izquierda</option><option value="center" selected>Centro</option><option value="right">Derecha</option><option value="territorial">Territorial</option></select></div>
 <div class="field"><label for="omVisibility">Tipo de sala</label><select id="omVisibility"><option value="public">Pública</option><option value="private">Privada (con código)</option></select></div>
 </div>
@@ -650,7 +650,7 @@ if(!playerId){playerId=crypto.randomUUID?crypto.randomUUID():String(Date.now())+
 const el=id=>document.getElementById(id);
 const escHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const status=(text,kind)=>{const node=el("omStatus");if(node){node.className="notice "+(kind||"");node.textContent=text;}};
-const profile=()=>({name:(el("omName")?.value||"Jugador").trim().slice(0,28),party:(el("omParty")?.value||"Partido nuevo").trim().slice(0,42),ideology:el("omIdeology")?.value||"center"});
+const profile=()=>({name:(el("omName")?.value||"Jugador").trim().slice(0,28),party:(el("omParty")?.value||"Partido nuevo").trim().slice(0,42),ideology:el("omIdeology")?.value||"center",scope:el("omScope")?.value||"national"});
 async function refreshRooms(){
  const node=el("omRoomList");if(node)node.textContent="Buscando salas...";
  try{const res=await fetch(API+"/rooms",{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo consultar el lobby.");if(!node)return;
@@ -668,7 +668,7 @@ function join(code){if(el("omJoinCode"))el("omJoinCode").value=code;connect(code
 function connect(code){
  if(socket)socket.close();const p=profile();if(!p.name||!p.party){status("Escribe tu nombre y el de tu partido.","warn");return;}
  currentCode=code.toUpperCase();status("Conectando a "+currentCode+"...");
- const params=new URLSearchParams({code:currentCode,playerId,name:p.name,party:p.party,ideology:p.ideology});
+ const params=new URLSearchParams({code:currentCode,playerId,name:p.name,party:p.party,ideology:p.ideology,scope:p.scope});
  socket=new WebSocket((location.protocol==="https:"?"wss:":"ws:")+"//"+location.host+API+"/ws?"+params.toString());
  socket.onopen=()=>status("Conexión establecida.","success");
  socket.onmessage=event=>{let data;try{data=JSON.parse(event.data);}catch{return;}if(data.type==="error"){status(data.message,"warn");return;}if(data.room){currentRoom=data.room;renderRoom();}if(data.type==="welcome")status("¡Dentro! Comparte el código "+currentCode+" con tus amigos.","success");};
@@ -738,7 +738,7 @@ function sendChat(){const input=el("omChatText"),text=(input?.value||"").trim();
 
 function sendProposal(){const title=(el("omProposalTitle")?.value||"").trim(),description=(el("omProposalDescription")?.value||"").trim();if(!title||!description){status("Añade un título y una explicación.","warn");return;}send({type:"proposal",title,description,area:el("omProposalArea")?.value||"General",orientation:el("omProposalOrientation")?.value||"center"});}
 window.onlineMultiplayer={
- createRoom,joinRoom,join,refreshRooms,sendChat,sendProposal,
+ createRoom,joinRoom,join,refreshRooms,sendChat,sendProposal,selectParty:value=>{const names={PP:"Partido Popular (PP)",PSOE:"PSOE",Vox:"Vox",Sumar:"Sumar",Podemos:"Podemos",BNG:"BNG",ERC:"ERC",Junts:"Junts","EH Bildu":"EH Bildu",PNV:"PNV","Coalición Canaria":"Coalición Canaria",UPN:"UPN",Compromís:"Compromís","Democracia Ourensana":"Democracia Ourensana (DO)"};const input=el("omParty");if(input&&value!=="custom")input.value=names[value]||value;},
  startCampaign:()=>send({type:"game:start-campaign"}),
  campaignAction:action=>send({type:"game:campaign-action",action}),
  offerCoalition:()=>send({type:"game:coalition-offer",toId:el("omCoalitionTarget")?.value,terms:el("omCoalitionTerms")?.value}),
