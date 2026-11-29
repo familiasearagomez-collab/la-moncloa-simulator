@@ -244,7 +244,7 @@ export class GameHub extends DurableObject {
           game.lastElection = room.players.map(p => ({ id: p.id, partyName: p.partyName, support: p.support, seats: p.seats }));
           game.phase = "coalition"; game.activePlayerId = room.players[0]?.id ?? null; game.coalitionIds = []; game.coalitionActions = {}; game.governmentIds = [];
           game.governmentFormed = false; game.offers = [];
-          room.messages.push(message("Sistema", "Recuento terminado: " + game.lastElection.map(p => p.partyName + ": " + p.seats + " escaños").join(" · ") + ". Ahora hay que negociar 176 escaños.", "system"));
+          room.messages.push(message("Sistema", "Recuento terminado: " + game.lastElection.map(p => p.partyName + ": " + p.seats + " escaños").join(" · ") + ". Elección " + game.electionScope + ": " + game.seatsTotal + " escaños; mayoría de " + Math.ceil(game.seatsTotal / 2) + ". Negociad para formar Gobierno.", "system"));
         }
       }
     } else if (data.type === "game:coalition-offer") {
@@ -317,7 +317,7 @@ export class GameHub extends DurableObject {
         const passed = yes >= Math.ceil(game.seatsTotal / 2);
         game.lastResult = { title: game.currentBill.title, yes, no, abstain, total: yes + no + abstain, passed, votes };
         game.history.push(game.lastResult);
-        room.messages.push(message("Congreso", "Resultado de «" + game.currentBill.title + "»: " + (passed ? "APROBADA" : "RECHAZADA") + " · " + yes + " a favor · " + no + " en contra · " + abstain + " abstenciones. Se necesitan 176.", "system"));
+        room.messages.push(message("Congreso", "Resultado de «" + game.currentBill.title + "»: " + (passed ? "APROBADA" : "RECHAZADA") + " · " + yes + " a favor · " + no + " en contra · " + abstain + " abstenciones. Se necesitan " + Math.ceil(game.seatsTotal / 2) + " de " + game.seatsTotal + ".", "system"));
         const nextGovernment = nextGovernmentPlayer(room, game.currentBill.authorId);
         game.currentBill = null; game.phase = "government"; game.activePlayerId = nextGovernment;
         if (nextGovernment) room.messages.push(message("Sistema", "Ahora le toca presentar la siguiente propuesta a " + (room.players.find(p => p.id === nextGovernment)?.partyName || "el siguiente socio de Gobierno") + ".", "system"));
