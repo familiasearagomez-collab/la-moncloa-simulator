@@ -29,6 +29,20 @@ button,input,select{font:inherit}button{cursor:pointer;border:1px solid var(--li
 .spain-land{fill:#243f5d;stroke:#a8bed3;stroke-width:1.5;stroke-linejoin:round}.province-marker{cursor:pointer;stroke:#eef5ff;stroke-width:1.25;vector-effect:non-scaling-stroke}.province-marker:hover{stroke:#fff;stroke-width:3}.province-marker.selected{stroke:#ffe09a;stroke-width:3.3}.province-label{fill:#f5f8fc;font-size:8px;font-weight:750;paint-order:stroke;stroke:#0b1727;stroke-width:2.4px;stroke-linejoin:round;pointer-events:none;text-anchor:middle}.spain-inset{fill:#111f32;stroke:#47617d;stroke-dasharray:4 3;stroke-width:1.3}.gov-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.gov-card{border:1px solid #2e435c;background:#14243a;border-radius:10px;padding:9px;text-align:left;color:#eaf1f8;cursor:pointer}.gov-card:hover{border-color:#6ca8ff}.gov-card.active{border-color:#ffe09a;box-shadow:0 0 0 1px #ffe09a55}.gov-card small{display:block;color:#aabbd0;font-size:11px;margin-top:3px}.gov-color{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 @media(max-width:700px){.gov-list{grid-template-columns:1fr}.world-label{font-size:7px}.map-panel{padding:9px}}
 
+
+/* Online redesign: connected room as a game layout with docked chat */
+.online-mount.room-active .online-intro>span.tag,.online-mount.room-active .online-intro>h3,.online-mount.room-active .online-intro>p:first-of-type{display:none!important}
+.online-mount.room-active #omConnected{display:block!important}
+.online-mount.room-active #omConnected>.panel:first-child{position:sticky;top:8px;z-index:5;background:#142238ee;backdrop-filter:blur(10px)}
+.online-mount.room-active #omGameControls{min-height:55vh}
+.online-mount.room-active #omConnected>.panel:nth-child(2){padding-bottom:210px}
+.online-mount.room-active .online-chat-dock{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(980px,calc(100vw - 24px));z-index:50;background:#101b2cee;backdrop-filter:blur(14px);border:1px solid #47627f;border-radius:16px;box-shadow:0 18px 50px #0008;padding:10px 12px}
+.online-mount.room-active .online-chat-dock .chat-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.online-mount.room-active .online-chat-dock #omMessages{height:145px!important;margin:6px 0!important}
+.online-mount.room-active .online-chat-dock.chat-collapsed #omMessages,.online-mount.room-active .online-chat-dock.chat-collapsed .chat-compose{display:none}
+.online-mount.room-active .online-chat-dock.chat-collapsed{padding:7px 12px}
+.online-mount.room-active .online-chat-dock.chat-collapsed .chat-title{margin:0}
+@media(max-width:700px){.online-mount.room-active #omGameControls{min-height:40vh}.online-mount.room-active #omConnected>.panel:nth-child(2){padding-bottom:190px}.online-mount.room-active .online-chat-dock{bottom:6px;width:calc(100vw - 12px);padding:8px}.online-mount.room-active .online-chat-dock #omMessages{height:115px!important}.online-mount.room-active .online-chat-dock input{min-width:0}}
 </style>
 </head>
 <body>
@@ -415,7 +429,7 @@ function renderCreation(){
 <div id="omConnected" style="display:none">
 <div class="panel"><div class="btnrow" style="justify-content:space-between"><div><span class="tag green">CONECTADO</span><h3 style="margin:8px 0">Sala <span id="omCurrentCode"></span></h3></div><button class="quiet" onclick="window.onlineMultiplayer.leaveRoom()">Salir</button></div><div id="omPlayers" class="tiny"></div></div>
 <div class="panel" style="margin-top:12px"><b>🏛️ Elecciones, Gobierno y Congreso compartidos</b><div id="omGameControls" style="margin-top:10px">Cargando la partida...</div></div>
-<div class="panel" style="margin-top:12px"><b>💬 Chat político y portavoces IA</b><div id="omMessages" style="height:260px;overflow:auto;background:rgba(5,12,25,.35);border-radius:10px;padding:10px;margin:10px 0"></div><div class="btnrow"><input id="omChatText" maxlength="500" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter')window.onlineMultiplayer.sendChat()"><button class="primary" onclick="window.onlineMultiplayer.sendChat()">Enviar</button></div></div>
+<div class="panel online-chat-dock" id="omChatDock"><div class="chat-title"><b>💬 Chat de la partida</b><button class="small quiet" id="omChatToggle" onclick="window.onlineMultiplayer.toggleChat()">Minimizar</button></div><div id="omMessages" style="height:260px;overflow:auto;background:rgba(5,12,25,.35);border-radius:10px;padding:10px;margin:10px 0"></div><div class="btnrow chat-compose"><input id="omChatText" maxlength="500" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter')window.onlineMultiplayer.sendChat()"><button class="primary" onclick="window.onlineMultiplayer.sendChat()">Enviar</button></div></div>
 <div class="panel" style="margin-top:12px"><b>📜 Debate de propuestas</b><p class="tiny">Los portavoces automáticos explican cómo votarían. Las votaciones oficiales se hacen en el panel del Congreso.</p><div class="field"><label for="omProposalTitle">Título de la propuesta</label><input id="omProposalTitle" maxlength="100" placeholder="Ej. Plan de becas de transporte"></div><div class="field"><label for="omProposalDescription">Explicación sencilla</label><textarea id="omProposalDescription" maxlength="700" rows="3" placeholder="Explica qué cambiaría esta propuesta."></textarea></div><div class="setup-grid"><div class="field"><label for="omProposalArea">Tema</label><select id="omProposalArea"><option>Educación</option><option>Sanidad</option><option>Vivienda</option><option>Economía</option><option>Transportes</option><option>Medio ambiente</option><option>Autogobierno</option><option>Otros</option></select></div><div class="field"><label for="omProposalOrientation">Orientación</label><select id="omProposalOrientation"><option value="left">Progresista</option><option value="center" selected>Centrista</option><option value="right">Conservadora</option><option value="territorial">Autonomía territorial</option></select></div></div><button class="primary" onclick="window.onlineMultiplayer.sendProposal()">Compartir debate y portavoces</button></div>
 </div>
 <div id="omStatus" class="notice" style="margin-top:10px">Conéctate para entrar en el lobby online.</div>
@@ -716,7 +730,7 @@ function renderRoom(){
  if(!currentRoom)return;
  if(el("omCurrentCode"))el("omCurrentCode").textContent=currentRoom.code;
  if(el("omPlayers"))el("omPlayers").innerHTML=(currentRoom.players||[]).map(p=>'<div style="padding:5px 0">🟢 <b>'+escHtml(p.name)+'</b> — '+escHtml(p.partyName)+' ('+escHtml(p.ideology)+')'+(p.online?'':' · desconectado')+'</div>').join("");
- if(el("omBefore"))el("omBefore").style.display="none";if(el("omConnected"))el("omConnected").style.display="block";
+ if(el("omBefore"))el("omBefore").style.display="none";if(el("omConnected"))el("omConnected").style.display="block";if(el("onlineLobbyMount"))el("onlineLobbyMount").classList.add("room-active");
  const box=el("omMessages");if(box){box.innerHTML=(currentRoom.messages||[]).map(m=>{const color=m.kind==="ai"?"#f6c76b":m.kind==="system"?"#93a9c8":"#ffffff";return '<div style="margin:0 0 10px"><b style="color:'+color+'">'+escHtml(m.sender)+'</b><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+escHtml(m.text)+'</div></div>';}).join("");box.scrollTop=box.scrollHeight;}
  renderGame();
 }
@@ -733,7 +747,7 @@ window.onlineMultiplayer={
  proposeLaw:()=>send({type:"game:law-propose",title:el("omLawTitle")?.value,description:el("omLawDescription")?.value,area:el("omLawArea")?.value,orientation:el("omLawOrientation")?.value}),
  castVote:vote=>send({type:"game:law-vote",vote}),
  newElection:()=>send({type:"game:new-election"}),
- leaveRoom:()=>{if(socket)socket.close();socket=null;currentCode=null;currentRoom=null;if(el("omBefore"))el("omBefore").style.display="block";if(el("omConnected"))el("omConnected").style.display="none";status("Has salido de la sala.");}
+ toggleChat:()=>{const dock=el("omChatDock"),btn=el("omChatToggle");if(!dock)return;dock.classList.toggle("chat-collapsed");if(btn)btn.textContent=dock.classList.contains("chat-collapsed")?"Expandir":"Minimizar";},\n leaveRoom:()=>{if(socket)socket.close();socket=null;currentCode=null;currentRoom=null;if(el("omBefore"))el("omBefore").style.display="block";if(el("omConnected"))el("omConnected").style.display="none";if(el("onlineLobbyMount"))el("onlineLobbyMount").classList.remove("room-active");status("Has salido de la sala.");}
 };
 const observer=new MutationObserver(()=>{if(el("onlineLobbyMount")){observer.disconnect();refreshRooms();}});
 if(document.body){observer.observe(document.body,{childList:true,subtree:true});if(el("onlineLobbyMount")){observer.disconnect();refreshRooms();}}
