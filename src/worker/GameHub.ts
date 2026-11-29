@@ -16,8 +16,9 @@ type VoteResult = {
 };
 type GameState = {
   phase: Phase; electionNumber: number; activePlayerId: string | null; coalitionIds: string[];
+  coalitionActions: Record<string, boolean>;
   governmentIds: string[]; governmentFormed: boolean; offers: CoalitionOffer[];
-  currentBill: (Proposal & { id: string; votes: Record<string, Vote> }) | null;
+  currentBill: (Proposal & { id: string; authorId: string; votes: Record<string, Vote> }) | null;
   lastResult: VoteResult | null; history: VoteResult[];
   lastElection: Array<{ id: string; partyName: string; support: number; seats: number }> | null;
 };
@@ -55,7 +56,7 @@ function message(sender: string, text: string, kind: ChatMessage["kind"]): ChatM
   return { id: crypto.randomUUID(), sender, text, kind, createdAt: Date.now() };
 }
 function blankGame(): GameState {
-  return { phase: "lobby", electionNumber: 0, activePlayerId: null, coalitionIds: [], governmentIds: [],
+  return { phase: "lobby", electionNumber: 0, activePlayerId: null, coalitionIds: [], coalitionActions: {}, governmentIds: [],
     governmentFormed: false, offers: [], currentBill: null, lastResult: null, history: [], lastElection: null };
 }
 function ideologicalPosition(value: Ideology): number {
@@ -92,6 +93,22 @@ function allocateSeats(players: Player[]): void {
 }
 function seatsFor(room: Room, ids: string[]): number {
   return room.players.filter(p => ids.includes(p.id)).reduce((sum, p) => sum + p.seats, 0);
+}
+function advanceCoalitionTurn(room: Room): void {
+  const game = room.game;
+  const next = room.players.find(p => !game.coalitionActions[p.id]);
+  if (next) game.activePlayerId = next.id;
+  else {
+    game.coalitionActions = {};
+    game.activePlayerId = room.players[0]?.id ?? null;
+    room.messages.push(message("Sistema", "Comienza una nueva ronda de negociación. Cada partido dispone de otro turno.", "system"));
+  }
+}
+function nextGovernmentPlayer(room: Room, afterId: string): string | null {
+  const ids = room.game.governmentIds;
+  if (!ids.length) return null;
+  const index = ids.indexOf(afterId);
+  return ids[(index < 0 ? 0 : index + 1) % ids.length] ?? ids[0] ?? null;
 }
 
 export class GameHub extends DurableObject {
@@ -197,7 +214,7 @@ export class GameHub extends DurableObject {
       if (game.phase !== "lobby" && game.phase !== "government") { this.error(ws, "No se puede iniciar una campaña en esta fase."); return; }
       if (room.players.length < 2) { this.error(ws, "Necesitáis al menos dos partidos para comenzar."); return; }
       game.phase = "campaign"; game.electionNumber += 1; game.activePlayerId = room.players[0].id;
-      game.coalitionIds = []; game.governmentIds = []; game.governmentFormed = false; game.offers = [];
+      game.coalitionIds = []; game.coalitionActions = {}; game.governmentIds = []; game.governmentFormed = false; game.offers = [];
       game.currentBill = null; game.lastResult = null;
       for (const p of room.players) p.campaignActions = 0;
       room.messages.push(message("Sistema", "Empieza la campaña electoral. Cada partido dispone de dos acciones y solo puede actuar cuando llega su turno.", "system"));
@@ -218,43 +235,56 @@ export class GameHub extends DurableObject {
         } else {
           allocateSeats(room.players);
           game.lastElection = room.players.map(p => ({ id: p.id, partyName: p.partyName, support: p.support, seats: p.seats }));
-          game.phase = "coalition"; game.activePlayerId = null; game.coalitionIds = []; game.governmentIds = [];
+          game.phase = "coalition"; game.activePlayerId = room.players[0]?.id ?? null; game.coalitionIds = []; game.coalitionActions = {}; game.governmentIds = [];
           game.governmentFormed = false; game.offers = [];
           room.messages.push(message("Sistema", "Recuento terminado: " + game.lastElection.map(p => p.partyName + ": " + p.seats + " escaños").join(" · ") + ". Ahora hay que negociar 176 escaños.", "system"));
         }
       }
     } else if (data.type === "game:coalition-offer") {
       if (game.phase !== "coalition") { this.error(ws, "Las coaliciones se negocian después de las elecciones."); return; }
+      if (game.activePlayerId !== player.id) { this.error(ws, "No es tu turno de negociación. Espera al siguiente partido."); return; }
       const toId = clean(data.toId, 64), target = room.players.find(p => p.id === toId);
       if (!target || target.id === player.id) { this.error(ws, "Elige otro partido de la sala."); return; }
       if (game.offers.some(o => o.status === "pending" && o.fromId === player.id && o.toId === toId)) { this.error(ws, "Ya tienes una oferta pendiente para ese partido."); return; }
       const terms = clean(data.terms, 500);
       if (!terms) { this.error(ws, "Explica qué reforma o compromiso propones."); return; }
       game.offers.push({ id: crypto.randomUUID(), fromId: player.id, toId, terms, status: "pending", createdAt: Date.now() });
+      game.coalitionActions[player.id] = true;
       room.messages.push(message("Mesa de negociación", player.partyName + " propone a " + target.partyName + " un pacto: «" + terms + "».", "system"));
+      advanceCoalitionTurn(room);
     } else if (data.type === "game:coalition-response") {
       if (game.phase !== "coalition") { this.error(ws, "La negociación está cerrada."); return; }
+      if (game.activePlayerId !== player.id) { this.error(ws, "Responde cuando llegue tu turno de negociación."); return; }
       const offer = game.offers.find(o => o.id === clean(data.offerId, 64) && o.toId === player.id && o.status === "pending");
       if (!offer) { this.error(ws, "No tienes esa propuesta pendiente."); return; }
       const sender = room.players.find(p => p.id === offer.fromId);
       offer.status = data.accept === true ? "accepted" : "rejected";
+      game.coalitionActions[player.id] = true;
       if (offer.status === "accepted") {
         game.coalitionIds = Array.from(new Set([...game.coalitionIds, offer.fromId, player.id]));
         const total = seatsFor(room, game.coalitionIds);
         room.messages.push(message("Mesa de negociación", player.partyName + " acepta el pacto de " + (sender?.partyName || "otro partido") + ": «" + offer.terms + "». La coalición suma " + total + " escaños.", "system"));
         if (total >= 176) {
-          game.governmentIds = [...game.coalitionIds]; game.governmentFormed = true; game.phase = "government";
-          room.messages.push(message("Sistema", "¡Mayoría conseguida! Se forma un Gobierno de coalición con " + total + " escaños.", "system"));
+          game.governmentIds = [...game.coalitionIds]; game.governmentFormed = true; game.phase = "government"; game.activePlayerId = game.governmentIds[0] ?? null;
+          game.coalitionActions = {};
+          room.messages.push(message("Sistema", "¡Mayoría conseguida! Se forma un Gobierno de coalición con " + total + " escaños. La primera formación del Gobierno tiene el turno para presentar una ley.", "system"));
         }
       } else {
         room.messages.push(message("Mesa de negociación", player.partyName + " rechaza el pacto propuesto por " + (sender?.partyName || "otro partido") + ".", "system"));
       }
+      if (game.phase === "coalition") advanceCoalitionTurn(room);
+    } else if (data.type === "game:coalition-pass") {
+      if (game.phase !== "coalition" || game.activePlayerId !== player.id) { this.error(ws, "No es tu turno para pasar la negociación."); return; }
+      game.coalitionActions[player.id] = true;
+      room.messages.push(message("Mesa de negociación", player.partyName + " pasa su turno de negociación.", "system"));
+      advanceCoalitionTurn(room);
     } else if (data.type === "game:law-propose") {
       if (game.phase !== "government" || !game.governmentFormed || !game.governmentIds.includes(player.id)) { this.error(ws, "Solo los partidos del Gobierno pueden presentar leyes."); return; }
+      if (game.activePlayerId !== player.id) { this.error(ws, "No es tu turno para presentar una ley. Espera al siguiente socio del Gobierno."); return; }
       if (game.currentBill) { this.error(ws, "Ya hay una votación abierta."); return; }
       const title = clean(data.title, 100), description = clean(data.description, 700);
       if (!title || !description) { this.error(ws, "Escribe el título y la explicación de la ley."); return; }
-      game.currentBill = { id: crypto.randomUUID(), title, description, area: clean(data.area, 40) || "General",
+      game.currentBill = { id: crypto.randomUUID(), authorId: player.id, title, description, area: clean(data.area, 40) || "General",
         orientation: safeIdeology(data.orientation), author: player.partyName, votes: {} };
       game.phase = "voting"; game.activePlayerId = room.players[0].id;
       const p: Proposal = { title, description, area: game.currentBill.area, orientation: game.currentBill.orientation, author: player.partyName };
@@ -281,12 +311,14 @@ export class GameHub extends DurableObject {
         game.lastResult = { title: game.currentBill.title, yes, no, abstain, total: yes + no + abstain, passed, votes };
         game.history.push(game.lastResult);
         room.messages.push(message("Congreso", "Resultado de «" + game.currentBill.title + "»: " + (passed ? "APROBADA" : "RECHAZADA") + " · " + yes + " a favor · " + no + " en contra · " + abstain + " abstenciones. Se necesitan 176.", "system"));
-        game.currentBill = null; game.phase = "government"; game.activePlayerId = null;
+        const nextGovernment = nextGovernmentPlayer(room, game.currentBill.authorId);
+        game.currentBill = null; game.phase = "government"; game.activePlayerId = nextGovernment;
+        if (nextGovernment) room.messages.push(message("Sistema", "Ahora le toca presentar la siguiente propuesta a " + (room.players.find(p => p.id === nextGovernment)?.partyName || "el siguiente socio de Gobierno") + ".", "system"));
       }
     } else if (data.type === "game:new-election") {
-      if (player.id !== room.hostId || game.phase !== "government") { this.error(ws, "Solo el anfitrión puede convocar elecciones desde la fase de Gobierno."); return; }
+      if (player.id !== room.hostId || (game.phase !== "government" && game.phase !== "coalition")) { this.error(ws, "Solo el anfitrión puede convocar elecciones desde el Gobierno o si no se forma una mayoría."); return; }
       game.phase = "campaign"; game.electionNumber += 1; game.activePlayerId = room.players[0].id;
-      game.coalitionIds = []; game.governmentIds = []; game.governmentFormed = false; game.offers = []; game.currentBill = null; game.lastResult = null;
+      game.coalitionIds = []; game.coalitionActions = {}; game.governmentIds = []; game.governmentFormed = false; game.offers = []; game.currentBill = null; game.lastResult = null;
       for (const p of room.players) p.campaignActions = 0;
       room.messages.push(message("Sistema", "Se convocan nuevas elecciones. Comienza otra campaña.", "system"));
     } else {
