@@ -93,14 +93,6 @@ function allocateSeats(players: Player[]): void {
 function seatsFor(room: Room, ids: string[]): number {
   return room.players.filter(p => ids.includes(p.id)).reduce((sum, p) => sum + p.seats, 0);
 }
-function nextUnfinishedPlayer(room: Room, afterId: string, finished: (player: Player) => boolean): Player | undefined {
-  const start = room.players.findIndex(p => p.id === afterId);
-  for (let step = 1; step <= room.players.length; step++) {
-    const candidate = room.players[(start + step) % room.players.length];
-    if (!finished(candidate)) return candidate;
-  }
-  return undefined;
-}
 
 export class GameHub extends DurableObject {
   async fetch(request: Request): Promise<Response> {
