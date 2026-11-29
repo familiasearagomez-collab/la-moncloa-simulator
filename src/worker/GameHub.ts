@@ -5,7 +5,7 @@ type Phase = "lobby" | "campaign" | "coalition" | "government" | "voting";
 type Vote = "yes" | "no" | "abstain";
 type Player = {
   id: string; name: string; partyName: string; ideology: Ideology; joinedAt: number; online: boolean;
-  support: number; seats: number; campaignActions: number;
+  support: number; seats: number; campaignActions: number; budget: number; electionScope: "national" | "regional" | "provincial" | "municipal";
 };
 type ChatMessage = { id: string; sender: string; text: string; kind: "player" | "system" | "ai"; createdAt: number };
 type Proposal = { title: string; description: string; area: string; orientation: Ideology; author: string };
@@ -48,6 +48,8 @@ function clean(value: unknown, max = 80): string {
 function safeIdeology(value: unknown): Ideology {
   return value === "left" || value === "right" || value === "territorial" ? value : "center";
 }
+function safeScope(value: unknown): Player["electionScope"] { return value === "regional" || value === "provincial" || value === "municipal" ? value : "national"; }
+const CAMPAIGN_COST: Record<string, number> = { rally: 5, canvass: 2, debate: 3, program: 3 };
 function code6(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), b => alphabet[b % alphabet.length]).join("");
@@ -161,6 +163,7 @@ export class GameHub extends DurableObject {
     const playerName = clean(url.searchParams.get("name"), 28) || "Jugador";
     const partyName = clean(url.searchParams.get("party"), 42) || "Partido nuevo";
     const ideology = safeIdeology(url.searchParams.get("ideology"));
+    const electionScope = safeScope(url.searchParams.get("scope"));
     const old = room.players.find(p => p.id === playerId);
     if (!old && room.game.phase !== "lobby") return json({ error: "La partida ya ha empezado. Solo pueden reconectarse sus participantes." }, 403);
     if (!old && room.players.length >= MAX_PLAYERS) return json({ error: "La sala está completa." }, 409);
@@ -170,8 +173,8 @@ export class GameHub extends DurableObject {
     this.ctx.acceptWebSocket(server, ["room:" + code]);
     server.serializeAttachment({ code, playerId });
     const player: Player = old
-      ? { ...old, name: playerName, partyName, ideology, online: true }
-      : { id: playerId, name: playerName, partyName, ideology, joinedAt: Date.now(), online: true, support: 8, seats: 0, campaignActions: 0 };
+      ? { ...old, name: playerName, partyName, ideology, electionScope, online: true }
+      : { id: playerId, name: playerName, partyName, ideology, electionScope, joinedAt: Date.now(), online: true, support: 8, seats: 0, campaignActions: 0, budget: 25 };
     room.players = room.players.filter(p => p.id !== playerId);
     room.players.push(player);
     if (!room.hostId) room.hostId = playerId;
@@ -222,11 +225,13 @@ export class GameHub extends DurableObject {
       if (game.phase !== "campaign") { this.error(ws, "La campaña no está abierta."); return; }
       if (game.activePlayerId !== player.id) { this.error(ws, "No es tu turno. Espera al siguiente partido."); return; }
       if (player.campaignActions >= ACTIONS_PER_PLAYER) { this.error(ws, "Ya has usado tus dos acciones."); return; }
-      const action = clean(data.action, 20), gain = GAINS[action];
-      if (!gain) { this.error(ws, "Acción de campaña no válida."); return; }
+      const action = clean(data.action, 20), gain = GAINS[action], cost = CAMPAIGN_COST[action];
+      if (!gain || cost === undefined) { this.error(ws, "Acción de campaña no válida."); return; }
+      if (player.budget < cost) { this.error(ws, "No tienes presupuesto suficiente para esa acción."); return; }
+      player.budget -= cost;
       player.support = Math.min(60, player.support + gain);
       player.campaignActions += 1;
-      room.messages.push(message("Sistema", player.partyName + " hace una acción de campaña y gana " + gain + " puntos de apoyo.", "system"));
+      room.messages.push(message("Sistema", player.partyName + " realiza " + action + ", gana " + gain + " puntos de apoyo y gasta " + cost + " M€ (presupuesto restante: " + player.budget + " M€).", "system"));
       if (player.campaignActions >= ACTIONS_PER_PLAYER) {
         const next = room.players.find(p => p.campaignActions < ACTIONS_PER_PLAYER);
         if (next) {
