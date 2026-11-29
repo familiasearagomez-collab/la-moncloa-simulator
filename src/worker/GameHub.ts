@@ -15,7 +15,7 @@ type VoteResult = {
   votes: Array<{ playerId: string; partyName: string; vote: Vote; seats: number }>;
 };
 type GameState = {
-  phase: Phase; electionNumber: number; activePlayerId: string | null; coalitionIds: string[];
+  phase: Phase; electionNumber: number; seatsTotal: number; electionScope: Player["electionScope"] | null; activePlayerId: string | null; coalitionIds: string[];
   coalitionActions: Record<string, boolean>;
   governmentIds: string[]; governmentFormed: boolean; offers: CoalitionOffer[];
   currentBill: (Proposal & { id: string; authorId: string; votes: Record<string, Vote> }) | null;
@@ -58,7 +58,7 @@ function message(sender: string, text: string, kind: ChatMessage["kind"]): ChatM
   return { id: crypto.randomUUID(), sender, text, kind, createdAt: Date.now() };
 }
 function blankGame(): GameState {
-  return { phase: "lobby", electionNumber: 0, activePlayerId: null, coalitionIds: [], coalitionActions: {}, governmentIds: [],
+  return { phase: "lobby", electionNumber: 0, seatsTotal: 350, electionScope: null, activePlayerId: null, coalitionIds: [], coalitionActions: {}, governmentIds: [],
     governmentFormed: false, offers: [], currentBill: null, lastResult: null, history: [], lastElection: null };
 }
 function ideologicalPosition(value: Ideology): number {
@@ -81,14 +81,14 @@ function spokespersonMessages(proposal: Proposal, players: Player[]): ChatMessag
     return message("Portavoz IA · " + name, "Sobre «" + proposal.title + "»: nuestro voto sería " + stance + ". " + reason, "ai");
   });
 }
-function allocateSeats(players: Player[]): void {
+function allocateSeats(players: Player[], totalSeats = 350): void {
   if (!players.length) return;
   const totalSupport = players.reduce((sum, p) => sum + Math.max(1, p.support), 0);
   const rows = players.map(player => {
-    const exact = 350 * Math.max(1, player.support) / totalSupport;
+    const exact = totalSeats * Math.max(1, player.support) / totalSupport;
     return { player, seats: Math.floor(exact), fraction: exact - Math.floor(exact) };
   });
-  let remaining = 350 - rows.reduce((sum, row) => sum + row.seats, 0);
+  let remaining = totalSeats - rows.reduce((sum, row) => sum + row.seats, 0);
   rows.sort((a, b) => b.fraction - a.fraction);
   for (let i = 0; i < remaining; i++) rows[i % rows.length].seats += 1;
   for (const row of rows) row.player.seats = row.seats;
@@ -216,6 +216,8 @@ export class GameHub extends DurableObject {
       if (player.id !== room.hostId) { this.error(ws, "Solo el anfitrión puede iniciar la partida."); return; }
       if (game.phase !== "lobby" && game.phase !== "government") { this.error(ws, "No se puede iniciar una campaña en esta fase."); return; }
       if (room.players.length < 2) { this.error(ws, "Necesitáis al menos dos partidos para comenzar."); return; }
+      game.electionScope = room.players[0].electionScope;
+      game.seatsTotal = game.electionScope === "regional" ? 75 : game.electionScope === "provincial" ? 25 : game.electionScope === "municipal" ? 21 : 350;
       game.phase = "campaign"; game.electionNumber += 1; game.activePlayerId = room.players[0].id;
       game.coalitionIds = []; game.coalitionActions = {}; game.governmentIds = []; game.governmentFormed = false; game.offers = [];
       game.currentBill = null; game.lastResult = null;
@@ -238,7 +240,7 @@ export class GameHub extends DurableObject {
           game.activePlayerId = next.id;
           room.messages.push(message("Sistema", "Ahora es el turno de " + next.partyName + ".", "system"));
         } else {
-          allocateSeats(room.players);
+          allocateSeats(room.players, game.seatsTotal);
           game.lastElection = room.players.map(p => ({ id: p.id, partyName: p.partyName, support: p.support, seats: p.seats }));
           game.phase = "coalition"; game.activePlayerId = room.players[0]?.id ?? null; game.coalitionIds = []; game.coalitionActions = {}; game.governmentIds = [];
           game.governmentFormed = false; game.offers = [];
@@ -269,7 +271,7 @@ export class GameHub extends DurableObject {
         game.coalitionIds = Array.from(new Set([...game.coalitionIds, offer.fromId, player.id]));
         const total = seatsFor(room, game.coalitionIds);
         room.messages.push(message("Mesa de negociación", player.partyName + " acepta el pacto de " + (sender?.partyName || "otro partido") + ": «" + offer.terms + "». La coalición suma " + total + " escaños.", "system"));
-        if (total >= 176) {
+        if (total >= Math.ceil(game.seatsTotal / 2)) {
           game.governmentIds = [...game.coalitionIds]; game.governmentFormed = true; game.phase = "government"; game.activePlayerId = game.governmentIds[0] ?? null;
           game.coalitionActions = {};
           room.messages.push(message("Sistema", "¡Mayoría conseguida! Se forma un Gobierno de coalición con " + total + " escaños. La primera formación del Gobierno tiene el turno para presentar una ley.", "system"));
@@ -312,7 +314,7 @@ export class GameHub extends DurableObject {
         const yes = votes.filter(v => v.vote === "yes").reduce((n, v) => n + v.seats, 0);
         const no = votes.filter(v => v.vote === "no").reduce((n, v) => n + v.seats, 0);
         const abstain = votes.filter(v => v.vote === "abstain").reduce((n, v) => n + v.seats, 0);
-        const passed = yes >= 176;
+        const passed = yes >= Math.ceil(game.seatsTotal / 2);
         game.lastResult = { title: game.currentBill.title, yes, no, abstain, total: yes + no + abstain, passed, votes };
         game.history.push(game.lastResult);
         room.messages.push(message("Congreso", "Resultado de «" + game.currentBill.title + "»: " + (passed ? "APROBADA" : "RECHAZADA") + " · " + yes + " a favor · " + no + " en contra · " + abstain + " abstenciones. Se necesitan 176.", "system"));
