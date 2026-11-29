@@ -173,7 +173,7 @@ export class GameHub extends DurableObject {
     this.ctx.acceptWebSocket(server, ["room:" + code]);
     server.serializeAttachment({ code, playerId });
     const player: Player = old
-      ? { ...old, name: playerName, partyName, ideology, electionScope, online: true }
+      ? { ...old, name: playerName, partyName, ideology, electionScope, budget: old.budget ?? 25, online: true }
       : { id: playerId, name: playerName, partyName, ideology, electionScope, joinedAt: Date.now(), online: true, support: 8, seats: 0, campaignActions: 0, budget: 25 };
     room.players = room.players.filter(p => p.id !== playerId);
     room.players.push(player);
