@@ -747,7 +747,8 @@ window.onlineMultiplayer={
  proposeLaw:()=>send({type:"game:law-propose",title:el("omLawTitle")?.value,description:el("omLawDescription")?.value,area:el("omLawArea")?.value,orientation:el("omLawOrientation")?.value}),
  castVote:vote=>send({type:"game:law-vote",vote}),
  newElection:()=>send({type:"game:new-election"}),
- toggleChat:()=>{const dock=el("omChatDock"),btn=el("omChatToggle");if(!dock)return;dock.classList.toggle("chat-collapsed");if(btn)btn.textContent=dock.classList.contains("chat-collapsed")?"Expandir":"Minimizar";},\n leaveRoom:()=>{if(socket)socket.close();socket=null;currentCode=null;currentRoom=null;if(el("omBefore"))el("omBefore").style.display="block";if(el("omConnected"))el("omConnected").style.display="none";if(el("onlineLobbyMount"))el("onlineLobbyMount").classList.remove("room-active");status("Has salido de la sala.");}
+ toggleChat:()=>{const dock=el("omChatDock"),btn=el("omChatToggle");if(!dock)return;dock.classList.toggle("chat-collapsed");if(btn)btn.textContent=dock.classList.contains("chat-collapsed")?"Expandir":"Minimizar";},
+ leaveRoom:()=>{if(socket)socket.close();socket=null;currentCode=null;currentRoom=null;if(el("omBefore"))el("omBefore").style.display="block";if(el("omConnected"))el("omConnected").style.display="none";if(el("onlineLobbyMount"))el("onlineLobbyMount").classList.remove("room-active");status("Has salido de la sala.");}
 };
 const observer=new MutationObserver(()=>{if(el("onlineLobbyMount")){observer.disconnect();refreshRooms();}});
 if(document.body){observer.observe(document.body,{childList:true,subtree:true});if(el("onlineLobbyMount")){observer.disconnect();refreshRooms();}}
