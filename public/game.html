@@ -679,19 +679,28 @@ function renderGame(){
    html+='<div class="notice success">Te quedan '+(2-(me?.campaignActions||0))+' acciones.</div><div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.campaignAction(\'rally\')">Mitin (+4)</button><button class="quiet" onclick="window.onlineMultiplayer.campaignAction(\'canvass\')">Puerta a puerta (+2)</button></div><div class="btnrow"><button class="quiet" onclick="window.onlineMultiplayer.campaignAction(\'debate\')">Debate (+3)</button><button class="quiet" onclick="window.onlineMultiplayer.campaignAction(\'program\')">Programa (+3)</button></div>';
   }else html+='<div class="notice warn">Espera tu turno: ahora juega '+escHtml(active?.partyName||"otro partido")+'.</div>';
  }else if(g.phase==="coalition"){
+  const active=players.find(p=>p.id===g.activePlayerId);
   html+='<h3>🗳️ Resultados electorales</h3>'+rows+'<div class="notice"><b>Mayoría absoluta: 176 de 350</b><br>Tu bloque suma '+coalitionTotal+' escaños.</div>';
-  const pending=(g.offers||[]).filter(o=>o.toId===playerId&&o.status==="pending");
-  if(pending.length)html+='<h4>Ofertas recibidas</h4>'+pending.map(o=>'<div class="panel"><p>'+escHtml(players.find(p=>p.id===o.fromId)?.partyName||"Partido")+' propone:</p><p class="tiny">'+escHtml(o.terms)+'</p><div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.respondOffer(\''+o.id+'\',true)">Aceptar</button><button class="quiet" onclick="window.onlineMultiplayer.respondOffer(\''+o.id+'\',false)">Rechazar</button></div></div>').join("");
-  const available=players.filter(p=>p.id!==playerId&&!((g.coalitionIds||[]).includes(p.id)));
-  if(available.length)html+='<h4>Proponer una coalición</h4><div class="field"><label for="omCoalitionTarget">Partido</label><select id="omCoalitionTarget">'+available.map(p=>'<option value="'+p.id+'">'+escHtml(p.partyName)+' · '+p.seats+' escaños</option>').join("")+'</select></div><div class="field"><label for="omCoalitionTerms">Reforma o compromiso para el pacto</label><input id="omCoalitionTerms" maxlength="500" placeholder="Ej. Ampliar becas y mejorar el transporte."></div><button class="primary" onclick="window.onlineMultiplayer.offerCoalition()">Enviar propuesta de coalición</button>';
+  html+='<p><b>Turno de negociación:</b> '+escHtml(active?.partyName||"Esperando partido")+'</p>';
+  if(g.activePlayerId===playerId){
+   const pending=(g.offers||[]).filter(o=>o.toId===playerId&&o.status==="pending");
+   if(pending.length)html+='<h4>Ofertas recibidas</h4>'+pending.map(o=>'<div class="panel"><p>'+escHtml(players.find(p=>p.id===o.fromId)?.partyName||"Partido")+' propone:</p><p class="tiny">'+escHtml(o.terms)+'</p><div class="btnrow"><button class="primary" onclick="window.onlineMultiplayer.respondOffer(\''+o.id+'\',true)">Aceptar</button><button class="quiet" onclick="window.onlineMultiplayer.respondOffer(\''+o.id+'\',false)">Rechazar</button></div></div>').join("");
+   const available=players.filter(p=>p.id!==playerId&&!((g.coalitionIds||[]).includes(p.id)));
+   if(available.length)html+='<h4>Proponer una coalición</h4><div class="field"><label for="omCoalitionTarget">Partido</label><select id="omCoalitionTarget">'+available.map(p=>'<option value="'+p.id+'">'+escHtml(p.partyName)+' · '+p.seats+' escaños</option>').join("")+'</select></div><div class="field"><label for="omCoalitionTerms">Reforma o compromiso para el pacto</label><input id="omCoalitionTerms" maxlength="500" placeholder="Ej. Ampliar becas y mejorar el transporte."></div><button class="primary" onclick="window.onlineMultiplayer.offerCoalition()">Enviar propuesta de coalición</button>';
+   html+='<button class="quiet" style="margin-top:8px" onclick="window.onlineMultiplayer.passCoalitionTurn()">Pasar turno</button>';
+  }else html+='<div class="notice warn">Espera tu turno. Ahora negocia '+escHtml(active?.partyName||"otro partido")+'.</div>';
   const accepted=(g.offers||[]).filter(o=>o.status==="accepted");
   if(accepted.length)html+='<h4>Acuerdos aceptados</h4>'+accepted.map(o=>'<p class="tiny">✓ '+escHtml(players.find(p=>p.id===o.fromId)?.partyName||"Partido")+' + '+escHtml(players.find(p=>p.id===o.toId)?.partyName||"Partido")+': '+escHtml(o.terms)+'</p>').join("");
-  if(host)html+='<p class="tiny">Si no se alcanza una mayoría, el anfitrión puede convocar nuevas elecciones.</p><button class="quiet" onclick="window.onlineMultiplayer.newElection()">Convocar nuevas elecciones</button>';
+  if(host)html+='<p class="tiny">El anfitrión puede convocar otras elecciones si no se forma una mayoría.</p><button class="quiet" onclick="window.onlineMultiplayer.newElection()">Convocar nuevas elecciones</button>';
  }else if(g.phase==="government"){
+  const isGovernment=(g.governmentIds||[]).includes(playerId);
+  const active=players.find(p=>p.id===g.activePlayerId);
   html+='<h3>🏛️ Gobierno compartido</h3><div class="notice success"><b>Gobierno de coalición</b><br>'+government.map(p=>escHtml(p.partyName)).join(" + ")+'<br>'+coalitionTotal+' escaños de 350</div>'+rows;
-  if(me&&(g.governmentIds||[]).includes(playerId)){
+  html+='<p><b>Turno para presentar leyes:</b> '+escHtml(active?.partyName||"Sin turno")+'</p>';
+  if(me&&isGovernment&&g.activePlayerId===playerId){
    html+='<h4>Presentar una ley</h4><div class="field"><label for="omLawTitle">Título</label><input id="omLawTitle" maxlength="100" placeholder="Ej. Plan de transporte público"></div><div class="field"><label for="omLawDescription">Explicación sencilla</label><textarea id="omLawDescription" maxlength="700" rows="3" placeholder="Explica qué cambiaría esta ley."></textarea></div><div class="setup-grid"><div class="field"><label for="omLawArea">Tema</label><select id="omLawArea"><option>Educación</option><option>Sanidad</option><option>Vivienda</option><option>Economía</option><option>Transportes</option><option>Medio ambiente</option><option>Otros</option></select></div><div class="field"><label for="omLawOrientation">Orientación</label><select id="omLawOrientation"><option value="left">Progresista</option><option value="center" selected>Centrista</option><option value="right">Conservadora</option><option value="territorial">Autonomía territorial</option></select></div></div><button class="primary" onclick="window.onlineMultiplayer.proposeLaw()">Presentar ley al Congreso</button>';
-  }else html+='<div class="notice warn">Tu partido está en la oposición. Puedes debatir y votar, pero no presentar leyes del Gobierno.</div>';
+  }else if(isGovernment)html+='<div class="notice warn">Tu partido forma parte del Gobierno, pero debe esperar su turno para presentar una ley.</div>';
+  else html+='<div class="notice warn">Tu partido está en la oposición. Puedes debatir y votar, pero no presentar leyes del Gobierno.</div>';
   if(g.lastResult)html+='<div class="panel"><b>Última votación: '+escHtml(g.lastResult.title)+'</b><p class="tiny">'+(g.lastResult.passed?'Aprobada':'Rechazada')+' · A favor: '+g.lastResult.yes+' · En contra: '+g.lastResult.no+' · Abstenciones: '+g.lastResult.abstain+'</p></div>';
   if(host)html+='<button class="quiet" onclick="window.onlineMultiplayer.newElection()">Convocar nuevas elecciones</button>';
  }else if(g.phase==="voting"&&g.currentBill){
@@ -719,6 +728,7 @@ window.onlineMultiplayer={
  startCampaign:()=>send({type:"game:start-campaign"}),
  campaignAction:action=>send({type:"game:campaign-action",action}),
  offerCoalition:()=>send({type:"game:coalition-offer",toId:el("omCoalitionTarget")?.value,terms:el("omCoalitionTerms")?.value}),
+ passCoalitionTurn:()=>send({type:"game:coalition-pass"}),
  respondOffer:(offerId,accept)=>send({type:"game:coalition-response",offerId,accept}),
  proposeLaw:()=>send({type:"game:law-propose",title:el("omLawTitle")?.value,description:el("omLawDescription")?.value,area:el("omLawArea")?.value,orientation:el("omLawOrientation")?.value}),
  castVote:vote=>send({type:"game:law-vote",vote}),
