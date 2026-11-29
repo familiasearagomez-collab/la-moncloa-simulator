@@ -8,13 +8,16 @@ type Bindings = {
 
 const app = new Hono<{ Bindings: Bindings }>();
 
-// The game can be opened from the workers.dev address or a separate preview/custom domain.
-app.use("/api/online/*", cors({
+// Public HTTP endpoints can be called from the game iframe or a preview/custom domain.
+// The WebSocket endpoint is intentionally excluded from this middleware.
+const onlineCors = cors({
   origin: "*",
   allowMethods: ["GET", "POST", "OPTIONS"],
   allowHeaders: ["Content-Type"],
   maxAge: 86400,
-}));
+});
+app.use("/api/online/rooms*", onlineCors);
+app.use("/api/online/health", onlineCors);
 
 app.get("/api/", (c) => c.json({ name: "La Moncloa Simulator", online: true }));
 
