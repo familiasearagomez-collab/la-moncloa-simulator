@@ -42,7 +42,7 @@ function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
 function clean(value: unknown, max = 80): string {
-  return String(value ?? "").replace(/[<>\\u0000-\\u001f]/g, "").trim().slice(0, max);
+  return String(value ?? "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, max);
 }
 function safeIdeology(value: unknown): Ideology {
   return value === "left" || value === "right" || value === "territorial" ? value : "center";
