@@ -25,6 +25,7 @@ type GameState = {
 type Room = {
   code: string; isPublic: boolean; createdAt: number; updatedAt: number; hostId: string | null;
   players: Player[]; messages: ChatMessage[]; proposal: Proposal | null; game: GameState;
+  sharedStarted?: boolean; sharedGameState?: Record<string, unknown> | null; stateRevision?: number;
 };
 
 const MAX_PLAYERS = 8;
@@ -134,6 +135,7 @@ export class GameHub extends DurableObject {
       const room: Room = {
         code, isPublic: body.isPublic !== false, createdAt: now, updatedAt: now, hostId: null, players: [],
         messages: [message("Sistema", "Sala creada. ¡Bienvenidos al debate!", "system")], proposal: null, game: blankGame(),
+        sharedStarted: false, sharedGameState: null, stateRevision: 0,
       };
       await this.ctx.storage.put(ROOM_PREFIX + code, room);
       return json({ room: { code, isPublic: room.isPublic, maxPlayers: MAX_PLAYERS } }, 201);
@@ -150,7 +152,8 @@ export class GameHub extends DurableObject {
   private publicRoom(room: Room) {
     return { code: room.code, isPublic: room.isPublic, createdAt: room.createdAt, updatedAt: room.updatedAt,
       hostId: room.hostId, players: room.players, messages: room.messages.slice(-150), proposal: room.proposal,
-      game: room.game, maxPlayers: MAX_PLAYERS };
+      game: room.game, maxPlayers: MAX_PLAYERS, sharedStarted: room.sharedStarted ?? false,
+      sharedGameState: room.sharedGameState ?? null, stateRevision: room.stateRevision ?? 0 };
   }
   private error(ws: WebSocket, text: string) { ws.send(JSON.stringify({ type: "error", message: text })); }
 
@@ -175,8 +178,13 @@ export class GameHub extends DurableObject {
     const player: Player = old
       ? { ...old, name: playerName, partyName, ideology, electionScope, budget: old.budget ?? 25, online: true }
       : { id: playerId, name: playerName, partyName, ideology, electionScope, joinedAt: Date.now(), online: true, support: 8, seats: 0, campaignActions: 0, budget: 25 };
-    room.players = room.players.filter(p => p.id !== playerId);
-    room.players.push(player);
+    if (old) {
+      const oldIndex = room.players.findIndex(p => p.id === playerId);
+      if (oldIndex >= 0) room.players[oldIndex] = player;
+      else room.players.push(player);
+    } else {
+      room.players.push(player);
+    }
     if (!room.hostId) room.hostId = playerId;
     room.updatedAt = Date.now();
     room.messages.push(message("Sistema", playerName + " ha entrado con " + partyName + ".", "system"));
@@ -190,7 +198,7 @@ export class GameHub extends DurableObject {
     const attachment = ws.deserializeAttachment() as { code?: string; playerId?: string } | null;
     if (!attachment?.code || !attachment.playerId) return;
     const raw = typeof rawMessage === "string" ? rawMessage : new TextDecoder().decode(rawMessage);
-    if (raw.length > 5000) return;
+    if (raw.length > 500000) return;
     let data: Record<string, unknown>;
     try { data = JSON.parse(raw) as Record<string, unknown>; } catch { this.error(ws, "Mensaje no válido."); return; }
 
@@ -201,7 +209,55 @@ export class GameHub extends DurableObject {
     if (!player) return;
     const game = room.game;
 
-    if (data.type === "chat") {
+    if (data.type === "game:start-original") {
+      if (player.id !== room.hostId) { this.error(ws, "Solo el anfitrión puede iniciar la partida."); return; }
+      if (room.sharedStarted) { this.error(ws, "La partida original ya está iniciada."); return; }
+      if (room.players.length < 2) { this.error(ws, "Necesitáis al menos dos jugadores."); return; }
+      const state = data.state as Record<string, unknown> | undefined;
+      const multiplayer = state?.multiplayer as { enabled?: unknown; players?: Array<{ id?: unknown }> } | undefined;
+      const statePlayers = multiplayer?.players;
+      if (!state || multiplayer?.enabled !== true || !Array.isArray(statePlayers) || statePlayers.length !== room.players.length) {
+        this.error(ws, "No se ha podido validar la configuración de la partida original."); return;
+      }
+      if (statePlayers.some((p, i) => p?.id !== room.players[i]?.id)) {
+        this.error(ws, "Los partidos de la partida no coinciden con los jugadores de la sala."); return;
+      }
+      const encodedState = JSON.stringify(state);
+      if (encodedState.length > 400000) { this.error(ws, "La partida ocupa demasiado espacio para sincronizarse."); return; }
+      room.sharedStarted = true;
+      room.sharedGameState = state;
+      room.stateRevision = 1;
+      game.phase = "campaign";
+      game.activePlayerId = room.players[0]?.id ?? null;
+      room.messages.push(message("Sistema", "¡Ha comenzado la partida original! El mapa, las elecciones, el Congreso, el Gobierno y los eventos se comparten entre todos.", "system"));
+    } else if (data.type === "game:shared-state") {
+      if (!room.sharedStarted || !room.sharedGameState) { this.error(ws, "La partida original todavía no ha comenzado."); return; }
+      const state = data.state as Record<string, unknown> | undefined;
+      if (!state || typeof state !== "object") { this.error(ws, "El estado de la partida no es válido."); return; }
+      const encodedState = JSON.stringify(state);
+      if (encodedState.length > 400000) { this.error(ws, "La partida ocupa demasiado espacio para sincronizarse."); return; }
+      const expectedRevision = Number(data.revision);
+      if (!Number.isInteger(expectedRevision) || expectedRevision !== (room.stateRevision ?? 0)) {
+        ws.send(JSON.stringify({ type: "shared-state:conflict", room: this.publicRoom(room) }));
+        return;
+      }
+      const currentState = room.sharedGameState as { multiplayer?: { players?: Array<{ id?: unknown }>; activeIndex?: unknown; leaderIndex?: unknown } };
+      const currentPlayers = currentState.multiplayer?.players ?? [];
+      const activeIndex = Number(currentState.multiplayer?.activeIndex ?? currentState.multiplayer?.leaderIndex ?? 0);
+      const activePlayerId = currentPlayers[activeIndex]?.id;
+      if (activePlayerId !== player.id) { this.error(ws, "No es tu turno para modificar la partida compartida."); return; }
+      const nextMultiplayer = (state as { multiplayer?: { enabled?: unknown; players?: Array<{ id?: unknown }> } }).multiplayer;
+      if (nextMultiplayer?.enabled !== true || !Array.isArray(nextMultiplayer.players) ||
+          nextMultiplayer.players.length !== room.players.length ||
+          nextMultiplayer.players.some((p, i) => p?.id !== room.players[i]?.id)) {
+        this.error(ws, "No se pueden cambiar los participantes de una partida iniciada."); return;
+      }
+      room.sharedGameState = state;
+      room.stateRevision = (room.stateRevision ?? 0) + 1;
+      const phase = String(state.phase ?? "");
+      game.phase = phase === "campaign" ? "campaign" : phase === "government" ? "government" :
+        phase === "investiture" || phase === "results" ? "coalition" : phase === "creation" ? "lobby" : "government";
+    } else if (data.type === "chat") {
       const text = clean(data.text, 500);
       if (!text) return;
       room.messages.push(message(player.name, text, "player"));
