@@ -712,7 +712,7 @@ function renderRoom(){
  renderGame();
 }
 function sendChat(){const input=el("omChatText"),text=(input?.value||"").trim();if(text){send({type:"chat",text});input.value="";}}
-const send=payload=>{if(!socket||socket.readyState!==WebSocket.OPEN){status("No estás conectado.","warn");return;}socket.send(JSON.stringify(payload));};
+
 function sendProposal(){const title=(el("omProposalTitle")?.value||"").trim(),description=(el("omProposalDescription")?.value||"").trim();if(!title||!description){status("Añade un título y una explicación.","warn");return;}send({type:"proposal",title,description,area:el("omProposalArea")?.value||"General",orientation:el("omProposalOrientation")?.value||"center"});}
 window.onlineMultiplayer={
  createRoom,joinRoom,join,refreshRooms,sendChat,sendProposal,
